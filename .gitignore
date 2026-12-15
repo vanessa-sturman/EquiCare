@@ -1,0 +1,16 @@
+# Private local EquiCare data, SQLite database, uploaded photos, and API key vault
+# NEVER commit or upload /data/ or secrets.json to GitHub!
+/data/
+*.db
+*.db-wal
+*.db-shm
+secrets.json
+
+# Environment & OS files
+.env
+.env.*
+*.log
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

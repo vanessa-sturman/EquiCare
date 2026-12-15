@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#1E4D3B" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="EquiCare" />
+    <link rel="manifest" href="./manifest.json" />
+    <title>EquiCare — Horse Health, Gait & Care Companion</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231E4D3B'/%3E%3Cpath d='M20 46c-4-5-6-11-6-18 0-10 8-18 18-18s18 8 18 18c0 7-2 13-6 18' fill='none' stroke='%23FBF8F3' stroke-width='6' stroke-linecap='round'/%3E%3Ccircle cx='20' cy='28' r='2.5' fill='%23D99B52'/%3E%3Ccircle cx='44' cy='28' r='2.5' fill='%23D99B52'/%3E%3Ccircle cx='32' cy='16' r='2.5' fill='%23D99B52'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./css/styles.css" />
+  </head>
+  <body>
+    <div id="app" class="app-shell">
+      <!-- Mobile Drawer Backdrop -->
+      <div id="drawer-backdrop" class="drawer-backdrop hidden" aria-hidden="true"></div>
+
+      <!-- Categorized Side Menu (Fixed on Desktop, Slide-Out Drawer on Mobile) -->
+      <aside id="app-sidebar" class="sidebar" aria-label="Primary navigation">
+        <div class="sidebar-top">
+          <div class="brand" style="justify-content:space-between;">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <div class="brand-mark" aria-hidden="true">
+                <svg viewBox="0 0 32 32" fill="none">
+                  <path
+                    d="M9.5 24C7.2 21.3 6 18 6 14.2 6 8.6 10.5 4 16 4s10 4.6 10 10.2c0 3.8-1.2 7.1-3.5 9.8"
+                    stroke="currentColor"
+                    stroke-width="3.2"
+                    stroke-linecap="round"
+                  />
+                  <circle cx="10.2" cy="14" r="1.4" fill="#E3AA64" />
+                  <circle cx="21.8" cy="14" r="1.4" fill="#E3AA64" />
+                  <circle cx="16" cy="8.2" r="1.4" fill="#E3AA64" />
+                </svg>
+              </div>
+              <div>
+                <div class="brand-name">EquiCare</div>
+                <div class="brand-tag">Equine Health Journal</div>
+              </div>
+            </div>
+            <button type="button" class="icon-btn drawer-close-btn" id="close-drawer-btn" aria-label="Close menu">
+              <span class="icon-slot" data-icon="x"></span>
+            </button>
+          </div>
+
+          <div id="sidebar-horse-switcher" class="horse-switcher-wrap"></div>
+
+          <nav id="sidebar-nav" class="nav-list"></nav>
+        </div>
+
+        <div class="sidebar-footer">
+          <button type="button" id="sidebar-ai-pill" class="ai-status-pill" data-action="open-settings"></button>
+          <button type="button" class="sidebar-settings-btn" data-action="open-tour">
+            <span class="icon-slot" data-icon="help"></span>
+            <span>App Tour &amp; Help</span>
+          </button>
+          <button type="button" class="sidebar-settings-btn" data-action="open-privacy">
+            <span class="icon-slot" data-icon="shield"></span>
+            <span>Privacy &amp; Safety</span>
+          </button>
+          <button type="button" class="sidebar-settings-btn" data-action="open-settings">
+            <span class="icon-slot" data-icon="settings"></span>
+            <span>Settings &amp; Backup</span>
+          </button>
+        </div>
+      </aside>
+
+      <!-- Main Column -->
+      <div class="main-column">
+        <!-- Mobile Top Bar -->
+        <header class="mobile-header">
+          <div class="mobile-brand">
+            <button type="button" class="icon-btn" id="open-drawer-btn" aria-label="Open menu" title="Menu — All Tools" style="position:relative;">
+              <span class="icon-slot" data-icon="menu"></span>
+              <span id="drawer-overdue-dot" class="drawer-overdue-dot hidden" aria-hidden="true"></span>
+            </button>
+            <button type="button" id="mobile-brand-home" style="display:flex;align-items:center;gap:8px;border:none;background:none;padding:0;cursor:pointer;" title="Go to Dashboard">
+              <div class="brand-mark brand-mark-sm" aria-hidden="true">
+                <svg viewBox="0 0 32 32" fill="none">
+                  <path
+                    d="M9.5 24C7.2 21.3 6 18 6 14.2 6 8.6 10.5 4 16 4s10 4.6 10 10.2c0 3.8-1.2 7.1-3.5 9.8"
+                    stroke="currentColor"
+                    stroke-width="3.4"
+                    stroke-linecap="round"
+                  />
+                </svg>
+              </div>
+              <span class="brand-name">EquiCare</span>
+            </button>
+          </div>
+          <div class="mobile-header-actions">
+            <div id="mobile-horse-switcher"></div>
+          </div>
+        </header>
+
+        <!-- Dynamic View Root -->
+        <main id="view-root" class="view-root"></main>
+      </div>
+    </div>
+
+    <!-- Modal Layer -->
+    <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div id="modal-container" class="modal-card"></div>
+    </div>
+
+    <!-- Toast Notifications -->
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+    <script type="module" src="./js/app.js"></script>
+  </body>
+</html>
