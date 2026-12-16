@@ -983,7 +983,7 @@ export function openSettingsModal(app) {
     `
     <div class="modal-header">
       <div>
-        <h2>${staticMode ? 'Settings &amp; Backup' : 'Settings, Live AI &amp; Backup'}</h2>
+        <h2>Settings, Live AI &amp; Backup</h2>
         <p style="font-size:0.85rem;color:var(--text-muted);margin-top:3px;">
           ${
             hub.connected
@@ -996,15 +996,7 @@ export function openSettingsModal(app) {
     </div>
 
     <div style="display:flex;flex-direction:column;gap:18px;">
-      ${
-        staticMode
-          ? `<div style="background:var(--bg);border:1px solid var(--border);border-radius:16px;padding:16px;">
-              <h3 style="font-size:1.05rem;margin-bottom:6px;">EquiCare Free Beta Preview</h3>
-              <p style="font-size:0.83rem;color:var(--text-muted);margin:0;">
-                All horse profiles, care schedules, Yard Calendar, Bulk Care, live NZ weather &amp; rugging advice, Feed Guide, slow-motion gait player, Symptom Checker, and ${EQUINE_AILMENTS.length} built-in health guides work right here in your browser! Cloud sync and live conversational AI will be added for the full App Store release.
-              </p>
-            </div>`
-          : `<!-- Host-Vault Gemini Key -->
+      <!-- Gemini Key Setup (works on both local PC hub & GitHub Pages browser mode) -->
       <div style="background:var(--bg);border:1px solid var(--border);border-radius:16px;padding:16px;">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
           <h3 style="font-size:1.05rem;">Turn On Live Horse AI (Gemini)</h3>
@@ -1025,7 +1017,7 @@ export function openSettingsModal(app) {
             <li>Click <strong>Get Free Key at Google AI Studio ↗</strong> above and sign in with your Google account.</li>
             <li>Click the blue <strong>Create API key</strong> button.</li>
             <li>Click <strong>Copy</strong> next to your new API key (starts with <code>AQ.</code> or <code>AIzaSy</code>).</li>
-            <li>Paste it into the box below and click <strong>Test &amp; Save Key</strong>. (Saved privately on this computer — never shared.)</li>
+            <li>Paste it into the box below and click <strong>Test &amp; Save Key</strong>. (${staticMode ? 'Saved privately in this browser only — never included in backups or shared.' : 'Saved privately on this computer — never shared.'})</li>
           </ol>
         </details>
 
@@ -1059,8 +1051,7 @@ export function openSettingsModal(app) {
           <button type="button" class="btn btn-secondary btn-sm" id="save-gemini-btn">Save Only</button>
         </div>
         <div id="gemini-test-status" style="font-size:0.82rem;margin-top:8px;"></div>
-      </div>`
-      }
+      </div>
 
       <!-- Backup & Restore -->
       <div style="background:var(--bg);border:1px solid var(--border);border-radius:16px;padding:16px;">

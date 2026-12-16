@@ -356,16 +356,9 @@ function renderShell() {
   // AI & Hub Status Pill
   const aiPill = document.getElementById('sidebar-ai-pill');
   if (aiPill) {
-    const staticMode = isStaticHosted();
     aiPill.innerHTML = `
-      <span class="status-dot ${aiStatus.configured || staticMode ? 'live' : 'demo'}"></span>
-      <span>${
-        aiStatus.configured
-          ? 'Gemini AI Ready'
-          : staticMode
-          ? 'Beta · All Tools Ready'
-          : 'Offline Tools • Add Key'
-      }</span>
+      <span class="status-dot ${aiStatus.configured ? 'live' : 'demo'}"></span>
+      <span>${aiStatus.configured ? 'Gemini AI Ready' : 'Offline Tools • Add Key'}</span>
     `;
   }
 }

@@ -59,22 +59,14 @@ export function renderAssistantView(container, app) {
 
       ${
         !useLiveAI
-          ? isStaticHosted()
-            ? `<div class="callout callout-info" style="margin-bottom:16px;font-size:0.84rem;align-items:center;">
-                ${icon('sparkles')}
-                <div style="flex:1;">
-                  <strong>Built-In Guide Mode (${EQUINE_AILMENTS.length} NZ health &amp; feeding guides):</strong>
-                  Ask about ${escapeHtml(horse.name)}’s upcoming care dates, normal vitals, feeding, or any equine ailment below. Live conversational AI is coming in the full app release!
-                </div>
-              </div>`
-            : `<div class="callout callout-info" style="margin-bottom:16px;font-size:0.84rem;align-items:center;">
-                ${icon('sparkles')}
-                <div style="flex:1;">
-                  <strong>Currently searching our ${EQUINE_AILMENTS.length} built-in offline guides.</strong>
-                  Want custom, unique AI answers written specifically for each question? Connect a free Gemini key in Settings (takes ~1 minute).
-                </div>
-                <button type="button" class="btn btn-primary btn-sm" id="assistant-open-settings">How to Connect AI</button>
-              </div>`
+          ? `<div class="callout callout-info" style="margin-bottom:16px;font-size:0.84rem;align-items:center;">
+              ${icon('sparkles')}
+              <div style="flex:1;">
+                <strong>Currently searching our ${EQUINE_AILMENTS.length} built-in offline guides.</strong>
+                Want custom, unique AI answers written specifically for each question? Connect a free Gemini key in Settings (takes ~1 minute).
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" id="assistant-open-settings">How to Connect AI</button>
+            </div>`
           : ''
       }
 

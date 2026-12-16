@@ -4,10 +4,16 @@ import { SUPPLEMENTS_AND_NUTRIENTS } from '../data/nutritionSupplements.js';
 import { dataUrlToInlinePart, inferVideoMimeType } from '../utils/video.js';
 import {
   getAllActiveScheduledRecords,
+  getBrowserGeminiKey,
   getClinicalContextForHorse,
   getHorseCareRecords,
+  isStaticHosted,
   refreshAIStatus,
+  setBrowserGeminiKey,
 } from './storage.js';
+
+const GEMINI_DIRECT_BASE = 'https://generativelanguage.googleapis.com';
+const GEMINI_DIRECT_MODEL = 'gemini-3.5-flash-lite';
 
 const VALID_AILMENT_IDS = new Set(EQUINE_AILMENTS.map((a) => a.id));
 
@@ -196,7 +202,155 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 60000, externalSi
   }
 }
 
+async function deleteDirectGeminiFile(apiKey, fileName) {
+  if (!apiKey || !fileName || !/^files\/[a-zA-Z0-9_-]{1,128}$/.test(fileName)) return;
+  fetch(`${GEMINI_DIRECT_BASE}/v1beta/${fileName}`, {
+    method: 'DELETE',
+    headers: { 'x-goog-api-key': apiKey },
+  }).catch(() => {});
+}
+
+async function callGeminiGenerate({ systemInstruction, parts, cleanupFileName = '' }, timeoutMs = 60000, signal = null) {
+  if (!isStaticHosted()) {
+    return fetchWithTimeout(
+      '/api/gemini/generate',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction,
+          parts,
+          ...(cleanupFileName ? { cleanupFileName } : {}),
+        }),
+      },
+      timeoutMs,
+      signal
+    );
+  }
+
+  const apiKey = getBrowserGeminiKey();
+  if (!apiKey) {
+    throw new Error('Please connect your free Gemini API key in Settings & Backup first.');
+  }
+
+  const body = {
+    contents: [{ role: 'user', parts }],
+    generationConfig: {
+      temperature: 0.3,
+      responseMimeType: 'application/json',
+    },
+  };
+  if (systemInstruction) {
+    body.systemInstruction = { parts: [{ text: String(systemInstruction) }] };
+  }
+
+  try {
+    const raw = await fetchWithTimeout(
+      `${GEMINI_DIRECT_BASE}/v1beta/models/${GEMINI_DIRECT_MODEL}:generateContent`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
+        },
+        body: JSON.stringify(body),
+      },
+      timeoutMs,
+      signal
+    );
+    const text = (raw?.candidates?.[0]?.content?.parts || [])
+      .map((p) => p.text || '')
+      .join('\n')
+      .trim();
+    return { ok: true, text };
+  } catch (err) {
+    const msg = err?.message || 'Gemini request failed.';
+    throw new Error(typeof msg === 'object' ? msg.message || 'Gemini request failed.' : msg);
+  } finally {
+    if (cleanupFileName) deleteDirectGeminiFile(apiKey, cleanupFileName);
+  }
+}
+
+async function uploadVideoDirectToGemini(videoFile, mimeType, signal) {
+  const apiKey = getBrowserGeminiKey();
+  if (!apiKey) {
+    throw new Error('Please connect your free Gemini API key in Settings & Backup first.');
+  }
+  const initRes = await fetch(`${GEMINI_DIRECT_BASE}/upload/v1beta/files`, {
+    method: 'POST',
+    headers: {
+      'x-goog-api-key': apiKey,
+      'X-Goog-Upload-Protocol': 'resumable',
+      'X-Goog-Upload-Command': 'start',
+      'X-Goog-Upload-Header-Content-Length': String(videoFile.size),
+      'X-Goog-Upload-Header-Content-Type': mimeType,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ file: { display_name: (videoFile.name || 'gait-clip.mp4').slice(0, 60) } }),
+    signal,
+  });
+  if (!initRes.ok) {
+    throw new Error(`Could not start video upload (HTTP ${initRes.status}).`);
+  }
+  const uploadUrl = initRes.headers.get('X-Goog-Upload-URL') || initRes.headers.get('x-goog-upload-url');
+  if (!uploadUrl) {
+    throw new Error('Gemini did not return a video upload URL.');
+  }
+  const upRes = await fetch(uploadUrl, {
+    method: 'POST',
+    headers: {
+      'X-Goog-Upload-Offset': '0',
+      'X-Goog-Upload-Command': 'upload, finalize',
+      'Content-Type': mimeType,
+    },
+    body: videoFile,
+    signal,
+  });
+  if (!upRes.ok) {
+    throw new Error(`Video upload failed (HTTP ${upRes.status}).`);
+  }
+  const info = await upRes.json().catch(() => ({}));
+  const fileObj = info.file || info;
+  const fileName = fileObj.name || '';
+  let fileUri = fileObj.uri || '';
+  let state = fileObj.state || 'ACTIVE';
+  if (!fileUri) throw new Error('Gemini did not return a valid video URI.');
+
+  const deadline = Date.now() + 90000;
+  while (state === 'PROCESSING' && fileName && Date.now() < deadline) {
+    if (signal?.aborted) {
+      deleteDirectGeminiFile(apiKey, fileName);
+      throw new Error('Cancelled by user.');
+    }
+    await new Promise((r) => setTimeout(r, 1500));
+    const poll = await fetch(`${GEMINI_DIRECT_BASE}/v1beta/${fileName}`, {
+      headers: { 'x-goog-api-key': apiKey },
+      signal,
+    });
+    if (!poll.ok) {
+      deleteDirectGeminiFile(apiKey, fileName);
+      throw new Error(`Video processing check failed (HTTP ${poll.status}).`);
+    }
+    const pInfo = await poll.json().catch(() => ({}));
+    state = pInfo.state || state;
+    fileUri = pInfo.uri || fileUri;
+    if (state === 'FAILED') {
+      deleteDirectGeminiFile(apiKey, fileName);
+      throw new Error('Gemini could not process this video format. Try MP4 (H.264).');
+    }
+  }
+  if (state !== 'ACTIVE') {
+    deleteDirectGeminiFile(apiKey, fileName);
+    throw new Error('Video processing timed out. Try a shorter 5–12s clip.');
+  }
+  return { fileUri, fileName, mimeType };
+}
+
 export async function saveHostGeminiKey(apiKey) {
+  if (isStaticHosted()) {
+    const status = setBrowserGeminiKey(apiKey);
+    return { ok: true, configured: status.configured, keyPreview: status.keyPreview };
+  }
   const data = await fetchWithTimeout(
     '/api/ai/config',
     {
@@ -211,6 +365,30 @@ export async function saveHostGeminiKey(apiKey) {
 }
 
 export async function testHostGeminiConnection(apiKey = '') {
+  if (isStaticHosted()) {
+    const candidate = String(apiKey || '').trim() || getBrowserGeminiKey();
+    if (!candidate) {
+      throw new Error('Please paste your Gemini API key first.');
+    }
+    const res = await fetch(`${GEMINI_DIRECT_BASE}/v1beta/models/${GEMINI_DIRECT_MODEL}:generateContent`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': candidate,
+      },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: 'Reply with {"ok":true}' }] }],
+        generationConfig: { responseMimeType: 'application/json' },
+      }),
+    });
+    const raw = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(raw?.error?.message || `Gemini returned HTTP ${res.status}`);
+    }
+    if (apiKey) setBrowserGeminiKey(candidate);
+    const st = await refreshAIStatus();
+    return { ok: true, configured: st.configured, keyPreview: st.keyPreview };
+  }
   const data = await fetchWithTimeout(
     '/api/ai/test',
     {
@@ -335,20 +513,22 @@ export async function analyzeGaitVideo({ videoFile, trimWindow = null, context, 
   const horse = clinical.horse;
 
   if (onStage) onStage('Uploading video to Gemini Files API...');
-  const uploaded = await fetchWithTimeout(
-    '/api/gemini/upload-video',
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/octet-stream',
-        'X-Video-Mime-Type': mimeType,
-        'X-Video-Name': encodeURIComponent((videoFile.name || 'gait-clip.mp4').slice(0, 60)),
-      },
-      body: videoFile,
-    },
-    180000,
-    signal
-  );
+  const uploaded = isStaticHosted()
+    ? await uploadVideoDirectToGemini(videoFile, mimeType, signal)
+    : await fetchWithTimeout(
+        '/api/gemini/upload-video',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/octet-stream',
+            'X-Video-Mime-Type': mimeType,
+            'X-Video-Name': encodeURIComponent((videoFile.name || 'gait-clip.mp4').slice(0, 60)),
+          },
+          body: videoFile,
+        },
+        180000,
+        signal
+      );
 
   // Compute structured videoMetadata: high FPS (5–6 FPS) on focused trot window (capped ~72 frames)
   const startSec = trimWindow && Number.isFinite(trimWindow.start) ? Math.max(0, Math.floor(trimWindow.start)) : 0;
@@ -413,17 +593,12 @@ Return STRICT JSON:
   "vetNote": "Concise 2-sentence summary ready to text/call a vet"
 }`;
 
-  const resp = await fetchWithTimeout(
-    '/api/gemini/generate',
+  const resp = await callGeminiGenerate(
     {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction:
-          'You are an objective equine movement observation assistant for everyday horse owners. Use plain English, never give a veterinary diagnosis or numeric AAEP lameness grade, and be strictly honest whenever video angle, surface, or lighting limits certainty.',
-        parts: [videoPart, { text: prompt }],
-        cleanupFileName: uploaded.fileName,
-      }),
+      systemInstruction:
+        'You are an objective equine movement observation assistant for everyday horse owners. Use plain English, never give a veterinary diagnosis or numeric AAEP lameness grade, and be strictly honest whenever video angle, surface, or lighting limits certainty.',
+      parts: [videoPart, { text: prompt }],
+      cleanupFileName: uploaded.fileName,
     },
     120000,
     signal
@@ -564,16 +739,11 @@ Return STRICT JSON:
 
   parts.push({ text: prompt });
 
-  const resp = await fetchWithTimeout(
-    '/api/gemini/generate',
+  const resp = await callGeminiGenerate(
     {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction:
-          'You are a calm, practical, down-to-earth equine vet nurse helping everyday horse owners. Never replace a vet, and always flag genuine emergencies (eyes, heavy bleeding, deep joint/tendon wounds, lameness/fever), but do NOT panic or catastrophize minor surface scratches, mild rubs, or small calm bumps—reassure the owner with sensible home care when appropriate.',
-        parts,
-      }),
+      systemInstruction:
+        'You are a calm, practical, down-to-earth equine vet nurse helping everyday horse owners. Never replace a vet, and always flag genuine emergencies (eyes, heavy bleeding, deep joint/tendon wounds, lameness/fever), but do NOT panic or catastrophize minor surface scratches, mild rubs, or small calm bumps—reassure the owner with sensible home care when appropriate.',
+      parts,
     },
     75000,
     signal
@@ -970,16 +1140,11 @@ Return JSON:
   "suggestedAilmentIds": ["optional up to 3 matching ids from the valid list above"]
 }`;
 
-  const resp = await fetchWithTimeout(
-    '/api/gemini/generate',
+  const resp = await callGeminiGenerate(
     {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction:
-          'You are EquiCare AI, a warm, down-to-earth, practical equine care advisor helping everyday New Zealand horse owners in plain English. Give specific, tailored answers directly to the question asked—be calm and proportionate (reassure owners on minor everyday scratches or routine care while clearly flagging real emergencies like colic, laminitis, choke, eye injuries, or deep joint/tendon wounds). Never claim to replace a veterinarian.',
-        parts: [{ text: prompt }],
-      }),
+      systemInstruction:
+        'You are EquiCare AI, a warm, down-to-earth, practical equine care advisor helping everyday New Zealand horse owners in plain English. Give specific, tailored answers directly to the question asked—be calm and proportionate (reassure owners on minor everyday scratches or routine care while clearly flagging real emergencies like colic, laminitis, choke, eye injuries, or deep joint/tendon wounds). Never claim to replace a veterinarian.',
+      parts: [{ text: prompt }],
     },
     60000,
     signal

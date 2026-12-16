@@ -394,13 +394,58 @@ export function getHubStatus() {
   return hubStatus;
 }
 
+const BROWSER_GEMINI_KEY = 'equicare_browser_gemini_key_v1';
+
 export function isStaticHosted() {
   const host = (window.location?.hostname || '').toLowerCase();
   return host.endsWith('.github.io') || window.location?.protocol === 'file:';
 }
 
+export function maskGeminiKey(key = '') {
+  const clean = String(key || '').trim();
+  if (!clean) return '';
+  if (clean.length <= 10) return '••••';
+  return `${clean.slice(0, 6)}…${clean.slice(-4)}`;
+}
+
+export function getBrowserGeminiKey() {
+  try {
+    return (localStorage.getItem(BROWSER_GEMINI_KEY) || '').trim();
+  } catch {
+    return '';
+  }
+}
+
+export function setBrowserGeminiKey(key = '') {
+  const clean = String(key || '').trim();
+  try {
+    if (clean) localStorage.setItem(BROWSER_GEMINI_KEY, clean);
+    else localStorage.removeItem(BROWSER_GEMINI_KEY);
+  } catch {
+    // ignore
+  }
+  aiStatus = {
+    configured: Boolean(clean),
+    model: 'gemini-3.5-flash-lite',
+    keyPreview: maskGeminiKey(clean),
+    authorized: true,
+  };
+  notify();
+  return aiStatus;
+}
+
 export async function refreshAIStatus() {
-  if (isStaticHosted()) return aiStatus;
+  if (isStaticHosted()) {
+    const key = getBrowserGeminiKey();
+    aiStatus = {
+      configured: Boolean(key),
+      model: 'gemini-3.5-flash-lite',
+      keyPreview: maskGeminiKey(key),
+      authorized: true,
+    };
+    notify();
+    return aiStatus;
+  }
   try {
     const res = await fetch('/api/ai/status', { cache: 'no-store' });
     if (res.ok) {
@@ -464,6 +509,7 @@ export async function refreshStateFromHub(forceNotify = false) {
 export async function initStorage() {
   if (isStaticHosted()) {
     hubStatus = { ...hubStatus, connected: false, needsPairing: false, lastError: '' };
+    await refreshAIStatus();
     return;
   }
   await refreshStateFromHub();
