@@ -1089,7 +1089,7 @@ export function openSettingsModal(app) {
     }
     try {
       await saveHostGeminiKey(key);
-      app.toast('Gemini API key saved securely on your computer!');
+      app.toast(staticMode ? 'Gemini API key saved in this browser!' : 'Gemini API key saved securely on your computer!');
       closeModal();
     } catch (err) {
       statusEl.innerHTML = `<span style="color:var(--danger);font-weight:600;">${escapeHtml(err.message)}</span>`;

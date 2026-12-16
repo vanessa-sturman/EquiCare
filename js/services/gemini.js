@@ -188,7 +188,13 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 60000, externalSi
     const res = await fetch(url, { ...options, signal: controller.signal });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      throw new Error(data.error || `Server returned HTTP ${res.status}`);
+      const errMsg =
+        typeof data?.error === 'string'
+          ? data.error
+          : data?.error?.message || `Server returned HTTP ${res.status}`;
+      const err = new Error(errMsg);
+      err.status = res.status;
+      throw err;
     }
     return data;
   } catch (err) {
@@ -236,35 +242,69 @@ async function callGeminiGenerate({ systemInstruction, parts, cleanupFileName = 
   const body = {
     contents: [{ role: 'user', parts }],
     generationConfig: {
-      temperature: 0.3,
+      temperature: 0.25,
+      maxOutputTokens: 4096,
       responseMimeType: 'application/json',
     },
+    safetySettings: [
+      { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_ONLY_HIGH' },
+      { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_ONLY_HIGH' },
+    ],
   };
   if (systemInstruction) {
     body.systemInstruction = { parts: [{ text: String(systemInstruction) }] };
   }
 
+  const endpoint = `${GEMINI_DIRECT_BASE}/v1beta/models/${GEMINI_DIRECT_MODEL}:generateContent`;
+  const reqOpts = {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': apiKey,
+    },
+    body: JSON.stringify(body),
+  };
+
   try {
-    const raw = await fetchWithTimeout(
-      `${GEMINI_DIRECT_BASE}/v1beta/models/${GEMINI_DIRECT_MODEL}:generateContent`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': apiKey,
-        },
-        body: JSON.stringify(body),
-      },
-      timeoutMs,
-      signal
-    );
-    const text = (raw?.candidates?.[0]?.content?.parts || [])
-      .map((p) => p.text || '')
+    let raw;
+    try {
+      raw = await fetchWithTimeout(endpoint, reqOpts, timeoutMs, signal);
+    } catch (firstErr) {
+      if ((firstErr?.status === 429 || firstErr?.status === 503) && !signal?.aborted) {
+        await new Promise((r) => setTimeout(r, 1500));
+        raw = await fetchWithTimeout(endpoint, reqOpts, timeoutMs, signal);
+      } else {
+        throw firstErr;
+      }
+    }
+
+    const blockReason = raw?.promptFeedback?.blockReason;
+    const candidates = raw?.candidates || [];
+    const finishReason = candidates[0]?.finishReason;
+    const text = (candidates[0]?.content?.parts || [])
+      .filter((p) => p && !p.thought && p.text)
+      .map((p) => p.text)
       .join('\n')
       .trim();
+
+    if (blockReason || (!text && (finishReason === 'SAFETY' || finishReason === 'RECITATION'))) {
+      throw new Error('Gemini safety filter blocked this request. Please try rephrasing or check the built-in guide.');
+    }
+    if (!text) {
+      throw new Error(`Gemini returned an empty response (${finishReason || 'unknown'}). Please try again.`);
+    }
     return { ok: true, text };
   } catch (err) {
+    if (err?.status === 401 || err?.status === 403) {
+      throw new Error('Gemini API key was rejected — open Settings & Backup and tap Test & Save Key.');
+    }
+    if (err?.status === 429) {
+      throw new Error('Gemini free-tier rate limit reached — wait 10 seconds and try again.');
+    }
     const msg = err?.message || 'Gemini request failed.';
+    if (/failed to fetch|networkerror|load failed/i.test(msg)) {
+      throw new Error('Could not reach Google Gemini from this browser — check your internet connection or try again.');
+    }
     throw new Error(typeof msg === 'object' ? msg.message || 'Gemini request failed.' : msg);
   } finally {
     if (cleanupFileName) deleteDirectGeminiFile(apiKey, cleanupFileName);
@@ -366,7 +406,11 @@ export async function saveHostGeminiKey(apiKey) {
 
 export async function testHostGeminiConnection(apiKey = '') {
   if (isStaticHosted()) {
-    const candidate = String(apiKey || '').trim() || getBrowserGeminiKey();
+    const cleanedInput = String(apiKey || '')
+      .trim()
+      .replace(/^["'`]+|["'`,;\s]+$/g, '')
+      .trim();
+    const candidate = cleanedInput || getBrowserGeminiKey();
     if (!candidate) {
       throw new Error('Please paste your Gemini API key first.');
     }

@@ -417,7 +417,10 @@ export function getBrowserGeminiKey() {
 }
 
 export function setBrowserGeminiKey(key = '') {
-  const clean = String(key || '').trim();
+  const clean = String(key || '')
+    .trim()
+    .replace(/^["'`]+|["'`,;\s]+$/g, '')
+    .trim();
   try {
     if (clean) localStorage.setItem(BROWSER_GEMINI_KEY, clean);
     else localStorage.removeItem(BROWSER_GEMINI_KEY);
