@@ -1527,7 +1527,7 @@ const TOUR_STEPS = [
     title: 'Welcome to EquiCare',
     body: 'EquiCare is your calm, everyday horse care journal — built to help you stay on top of routine care, learn horse health in plain English, and know when something actually needs a vet.',
     tips: [
-      'Open the Menu (☰ on phones, left sidebar on computers) to switch horses or open All Horses Overview for a shared Yard Calendar and bulk care logging.',
+      'Open the Menu (☰ on phones, left sidebar on computers) to switch horses or open Calendar & Bulk Overview for a shared Yard Calendar and bulk care logging.',
       'Check the Weather & Rugging Advisor on your Dashboard for Morning, Midday & Evening cover advice tailored to your NZ town and horse’s coat.',
     ],
     navId: 'dashboard',

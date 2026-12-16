@@ -300,8 +300,8 @@ export function renderHerdOverview(container, app) {
   if (!horses.length) {
     container.innerHTML = `
       <div class="card" style="text-align:center;padding:44px 24px;max-width:560px;margin:24px auto;">
-        <div class="dropzone-icon" style="margin:0 auto 14px;">${icon('grid')}</div>
-        <h1 style="font-size:1.45rem;margin-bottom:8px;">All Horses Overview</h1>
+        <div class="dropzone-icon" style="margin:0 auto 14px;">${icon('calendar')}</div>
+        <h1 style="font-size:1.45rem;margin-bottom:8px;">Calendar &amp; Bulk Overview</h1>
         <p style="color:var(--text-muted);font-size:0.9rem;margin-bottom:20px;">
           Add your horses to view a shared calendar of upcoming due reminders and latest health updates across your whole yard.
         </p>
@@ -383,7 +383,7 @@ export function renderHerdOverview(container, app) {
   container.innerHTML = `
     <div class="page-header">
       <div>
-        <h1 class="page-title">All Horses Overview</h1>
+        <h1 class="page-title">Calendar &amp; Bulk Overview</h1>
         <p class="page-subtitle">
           Upcoming due reminders, latest health updates, and bulk care logging across all your horses.
         </p>

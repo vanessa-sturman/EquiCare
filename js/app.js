@@ -44,7 +44,7 @@ const SIDEBAR_GROUPS = [
     label: 'Overview',
     items: [
       { id: 'dashboard', label: 'Dashboard & Weather', icon: 'home', type: 'view', viewId: 'dashboard' },
-      { id: 'herd', label: 'All Horses Overview', icon: 'grid', type: 'view', viewId: 'herd', showHerdOverdue: true },
+      { id: 'herd', label: 'Calendar & Bulk Overview', icon: 'calendar', type: 'view', viewId: 'herd', showHerdOverdue: true },
     ],
   },
   {

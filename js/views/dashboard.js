@@ -169,10 +169,7 @@ function mountWeatherCard(slot, horse, app) {
           <div class="field">
             <label for="wx-town-input">Town / Region (start typing &amp; pick from list)</label>
             <div class="loc-autocomplete-wrap" id="wx-ac-wrap">
-              <div style="display:flex;gap:6px;">
-                <input id="wx-town-input" class="input" value="${escapeHtml(savedPlace.name || 'Palmerston North')}" placeholder="e.g., Cambridge, Hamilton, Christchurch" autocomplete="off" />
-                <button type="submit" class="btn btn-secondary btn-sm">Update</button>
-              </div>
+              <input id="wx-town-input" class="input" value="${escapeHtml(savedPlace.name || 'Palmerston North')}" placeholder="e.g., Cambridge, Hamilton, Christchurch" autocomplete="off" />
               <div id="wx-loc-dropdown" class="loc-suggestions hidden" role="listbox" aria-label="Matching locations"></div>
             </div>
           </div>
@@ -565,7 +562,7 @@ export function renderDashboard(container, app) {
                 )
                 .join('')}
             </div>
-            <button type="button" class="btn btn-secondary btn-sm" data-nav="herd">All Horses</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-nav="herd">Calendar &amp; Bulk</button>
           </div>`
         : ''
     }
