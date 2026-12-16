@@ -766,7 +766,7 @@ class EquiCareHandler(http.server.BaseHTTPRequestHandler):
             self.serve_file(BASE_DIR / "index.html", cache_control="no-cache")
             return
 
-        for prefix, subdir in (("/css/", BASE_DIR / "css"), ("/js/", BASE_DIR / "js")):
+        for prefix, subdir in (("/css/", BASE_DIR / "css"), ("/js/", BASE_DIR / "js"), ("/assets/", BASE_DIR / "assets")):
             if path.startswith(prefix):
                 rel = path[len(prefix):]
                 candidate = (subdir / rel).resolve()
