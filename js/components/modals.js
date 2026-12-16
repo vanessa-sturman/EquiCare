@@ -1622,9 +1622,9 @@ export function openAppTourModal(app, startStep = 0) {
           ${
             isFirst
               ? `<button type="button" class="btn btn-ghost btn-sm" id="tour-skip-btn">Skip Tour</button>`
-              : `<button type="button" class="btn btn-secondary btn-sm" id="tour-prev-btn">${icon('chevronLeft')} Back</button>`
+              : `<button type="button" class="btn btn-secondary btn-sm" id="tour-prev-btn">${icon('chevronLeft')} Back</button>
+                 <button type="button" class="btn btn-ghost btn-sm" id="tour-jump-btn" style="color:var(--hunter);">${escapeHtml(step.navLabel)} →</button>`
           }
-          <button type="button" class="btn btn-ghost btn-sm" id="tour-jump-btn" style="color:var(--hunter);">${escapeHtml(step.navLabel)} →</button>
         </div>
         <div style="display:flex;gap:8px;">
           ${
